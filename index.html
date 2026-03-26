@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>【惡之審判所】蒐證系統</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body {
+            background-color: #f3f4f6; /* 淺灰色背景 */
+            background-image: radial-gradient(circle at 50% 50%, #ffffff 0%, #f3f4f6 100%);
+            color: #333333;
+            min-height: 100vh;
+            position: relative;
+            overflow-x: hidden;
+        }
+
+        /* 裝飾性背景元素 */
+        .bg-deco {
+            position: fixed;
+            width: 40vw;
+            height: 40vw;
+            border-radius: 50%;
+            background: #5271ff;
+            filter: blur(120px);
+            opacity: 0.05;
+            z-index: -1;
+        }
+        .deco-1 { top: -10%; left: -10%; }
+        .deco-2 { bottom: -10%; right: -10%; background: #ffeca1; }
+
+        /* 玻璃質感卡片強化 */
+        .glass-card {
+            background: rgba(255, 255, 255, 0.65);
+            backdrop-filter: blur(15px);
+            -webkit-backdrop-filter: blur(15px);
+            border: 1px solid rgba(255, 255, 255, 0.5);
+            box-shadow: 
+                0 10px 30px -5px rgba(0, 0, 0, 0.04),
+                inset 0 1px 1px rgba(255, 255, 255, 0.8);
+            border-radius: 2rem;
+        }
+
+        .accent-yellow {
+            background-color: #ffeca1;
+            box-shadow: 0 0 12px rgba(255, 236, 161, 0.8);
+        }
+
+        .btn-blue {
+            background-color: #5271ff;
+            border-radius: 1rem;
+            box-shadow: 0 4px 15px rgba(82, 113, 255, 0.3);
+        }
+        .btn-blue:hover {
+            background-color: #3d56d4;
+            transform: translateY(-1px);
+            box-shadow: 0 6px 20px rgba(82, 113, 255, 0.4);
+        }
+
+        .search-input {
+            border-radius: 1.2rem;
+            background: rgba(255, 255, 255, 0.8);
+        }
+        .search-input:focus {
+            outline: 2px solid #5271ff;
+            border-color: transparent;
+            background: #ffffff;
+        }
+
+        .clue-container {
+            border-top: 8px solid #ffeca1;
+        }
+
+        .history-tag {
+            background: rgba(255, 255, 255, 0.8);
+            color: #5271ff;
+            cursor: pointer;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            border: 1px solid rgba(82, 113, 255, 0.2);
+            border-radius: 2rem;
+        }
+        .history-tag:hover {
+            background: #5271ff;
+            color: #ffffff;
+            transform: translateY(-2px);
+            box-shadow: 0 4px 8px rgba(82, 113, 255, 0.2);
+        }
+
+        /* 漸變進入動畫 */
+        .fade-in {
+            animation: fadeIn 0.5s ease-out;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* 直接指定線索文字為 12px */
+        #resultContent {
+            font-size: 12px;
+        }
+    </style>
+</head>
+<body class="p-6 md:p-12">
+    <!-- 背景裝飾 -->
+    <div class="bg-deco deco-1"></div>
+    <div class="bg-deco deco-2"></div>
+
+    <div class="max-w-2xl mx-auto relative z-10">
+        <!-- Header -->
+        <header class="mb-12 text-center">
+            <h1 class="text-3xl font-extrabold mb-1 tracking-tight">【惡之審判所】</h1>
+            <h1 class="text-3xl font-extrabold mb-3 tracking-tight">蒐證系統</h1>
+            <div class="h-1.5 w-20 accent-yellow mx-auto rounded-full"></div>
+        </header>
+
+        <!-- Search Area -->
+        <div class="glass-card p-8 mb-8">
+            <p class="text-sm text-gray-500 font-medium mb-4 text-center">請輸入「場所」+「物品」，例如：辦公室電腦</p>
+            <div class="flex flex-col sm:flex-row gap-4">
+                <input type="text" id="searchInput" 
+                    placeholder="輸入關鍵字..." 
+                    class="flex-1 border border-gray-200 p-4 search-input transition-all"
+                    onkeypress="if(event.key === 'Enter') searchClue()">
+                <button onclick="searchClue()" 
+                    class="btn-blue text-white px-10 py-4 font-bold text-lg transition-all active:scale-95">
+                    查詢
+                </button>
+            </div>
+
+            <!-- 搜尋紀錄區塊 -->
+            <div id="historySection" class="mt-8 hidden border-t border-gray-100 pt-6">
+                <p class="text-xs font-bold text-gray-400 mb-3 uppercase tracking-widest ml-1">最近搜尋紀錄</p>
+                <div id="historyList" class="flex flex-wrap gap-2">
+                    <!-- 紀錄標籤會生成在這裡 -->
+                </div>
+            </div>
+        </div>
+
+        <!-- Result Area -->
+        <div id="resultArea" class="hidden fade-in">
+            <div class="glass-card p-10 shadow-2xl clue-container">
+                <!-- 線索文字內容 -->
+                <div id="resultContent" class="text-gray-800 leading-relaxed whitespace-pre-wrap mb-8"></div>
+                <div id="resultImageContainer" class="hidden mt-6">
+                    <div class="overflow-hidden rounded-2xl border border-gray-100 shadow-inner bg-gray-50">
+                        <img id="resultImage" src="" alt="蒐證圖片" class="w-full h-auto">
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Error Message -->
+        <div id="errorMessage" class="hidden p-12 text-center text-gray-400 italic fade-in">
+            <div class="mb-3 text-4xl opacity-50">❌</div>
+            <div class="text-lg leading-loose">
+                沒有發現有用的線索，<br>
+                搜索看看別的地方吧。
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const evidenceData = [
+            {
+                "關鍵字": "廁所簽到表",
+                "線索": "簽到表上幾乎每天都是「洪清潔」的名字，\n可見這間廁所長期由她負責。\n洗手台邊緣沒有一點水漬，鏡子擦得發亮。\n看得出來她是一個工作非常認真的人。",
+                "圖片": ""
+            },
+            {
+                "關鍵字": "廁所清潔推車",
+                "線索": "廁所裡有一台清潔推車，停在牆邊。\n推車的輪子是小橡膠輪，\n地板上留有幾道輪痕，看起來像是長期使用留下的痕跡。\n推車有一個置物空間，搜索看看好了。\n（請至蒐證系統搜尋「推車內部」）",
+                "圖片": "https://i.postimg.cc/wMq9K867/4.jpg"
+            },
+            {
+                "關鍵字": "推車內部",
+                "線索": "我往推車內部翻了翻，在裡面發現一張門禁卡！\n先收起來，也許等等可以派上用場。\n我打開垃圾袋瞄了一眼，裡面只有衛生紙跟細碎的玻璃渣，但裡面竟然飄出一股甜甜的味道，像是杏桃混著蜂蜜。",
+                "圖片": "https://i.postimg.cc/yNLqVXkq/IMG-1413.jpg"
+            },
+            {
+                "關鍵字": "廁所推車內部",
+                "線索": "我往推車內部翻了翻，在裡面發現一張門禁卡！\n先收起來，也許等等可以派上用場。\n我打開垃圾袋瞄了一眼，裡面只有衛生紙跟細碎的玻璃渣，但裡面竟然飄出一股甜甜的味道，像是杏桃混著蜂蜜。",
+                "圖片": "https://i.postimg.cc/yNLqVXkq/IMG-1413.jpg"
+            },
+            {
+                "關鍵字": "廁所掃具間",
+                "線索": "掃具間的牆上掛著一件背心，我往口袋裡翻了翻，\n摸到了一個牛皮紙袋。\n紙袋微微鼓起，我小心地打開並拿出裡面的文件：\n診斷證明、厚厚的看診收據、數份保險理賠書，\n還有一張泛黃的借款保證書。\n\n翻開其中一份保險文件，受益人的名字映入眼簾：\n妻子 洪清潔。\n看診收據上寫的是其他人的名字，貌似是洪清潔的先生得了重病需要治療。\n\n借款保證書上的還款日期是今年年底！那不就快到了嗎？\n看來洪清潔最近經濟壓力很大。",
+                "圖片": ""
+            },
+            {
+                "關鍵字": "賣場血跡",
+                "線索": "我走到賣場櫃檯前，地板上有幾滴暗紅的血跡。\n這裡⋯可能就是案發現場。\n我深吸一口氣，伸出手試著啟動感應能力。\n\n我隱約看見好像有兩個人在爭執，其中一個人影向後傾倒失去平衡，看起來像是被什麼東西重重撞上。\n這應該就是案發當時的情景吧？\n只可惜人影太模糊，連輪廓都難以辨認。\n\n就在這時，我注意到櫃檯的抽屜竟然沒鎖，我輕輕拉開，裡面靜靜躺著一支手機。\n（請至蒐證系統搜尋「賣場手機」）",
+                "圖片": ""
+            },
+            {
+                "關鍵字": "賣場手機",
+                "線索": "不知道這是誰的手機？桌布上的鍵盤可能是密碼提示，試著打開看看好了。\n（請回到LINE輸入手機密碼「☐☐☐☐☐☐☐」）",
+                "圖片": "https://i.postimg.cc/vmDwmm7Y/image.jpg"
+            },
+            {
+                "關鍵字": "賣場雜物",
+                "線索": "櫃檯底下擺了一些員工的私人物品，除了水壺之外，還有一個皮夾。\n\n翻翻皮夾，裡面有白櫃姐的證件，怎麼會把貴重物品丟在這邊？\n\n水壺上面都有貼著名字，裡頭大多是普通的茶水，而白櫃姐的水壺底部居然有一層細細的白色沉澱粉末。這到底是什麼？",
+                "圖片": ""
+            },
+            {
+                "關鍵字": "櫃檯雜物",
+                "線索": "櫃檯底下擺了一些員工的私人物品，除了水壺之外，還有一個皮夾。\n\n翻翻皮夾，裡面有白櫃姐的證件，怎麼會把貴重物品丟在這邊？\n\n水壺上面都有貼著名字，裡頭大多是普通的茶水，而白櫃姐的水壺底部居然有一層細細的白色沉澱粉末。這到底是什麼？",
+                "圖片": ""
+            },
+            {
+                "關鍵字": "賣場收銀機",
+                "線索": "收銀機旁邊放著一疊收據，我把全部收據攤開數了一下：\n某櫃長2張、某主管2、白櫃姐9張、黃銷售4張。\n數量好像有點不對勁？怎麼有一位特別多呢？\n我將手放在這疊收據上，試圖利用能力回溯當時場景。\n雖然並不是很清晰，但對話大概是這樣的：\n\n「⋯⋯按照規定接待客人，你這樣一直搶⋯⋯！」\n「可是⋯⋯我的熟客，是指定我幫他⋯⋯。」\n「那你也不能讓客人⋯⋯，⋯⋯同事支援才對啊！」\n「⋯⋯已經是我的了，你現在吵也沒用了。」\n\n聽起來是兩個人為了業績而爭吵，有人對不按規定做事的人難以忍受，而另一位感覺會為了業績不擇手段。",
+                "圖片": ""
+            },
+            {
+                "關鍵字": "休息室電腦桌",
+                "線索": "我拿起電腦桌上擺著的資料夾翻了翻，裡面有「人事資料」，終於找到這次案件所有關係人的基本資料了。\n（請回到LINE輸入「百貨人事資料」）",
+                "圖片": ""
+            },
+            {
+                "關鍵字": "賣場休息室電腦桌",
+                "線索": "我拿起電腦桌上擺著的資料夾翻了翻，裡面有「人事資料」，終於找到這次案件所有關係人的基本資料了。\n（請回到LINE輸入「百貨人事資料」）",
+                "圖片": ""
+            },
+            {
+                "關鍵字": "休息室置物櫃",
+                "線索": "看來賣場的員工都有自己的櫃子，置物櫃的密碼會是什麼呢？\n（請回到LINE輸入「白櫃姐☐☐☐☐」或「黃銷售☐☐☐☐」）",
+                "圖片": ""
+            },
+            {
+                "關鍵字": "賣場休息室置物櫃",
+                "線索": "看來賣場的員工都有自己的櫃子，置物櫃的密碼會是什麼呢？\n（請回到LINE輸入「白櫃姐☐☐☐☐」或「黃銷售☐☐☐☐」）",
+                "圖片": ""
+            },
+            {
+                "關鍵字": "休息室垃圾桶",
+                "線索": "我蹲下來檢查，發現有一個半滿的垃圾桶，原本只是隨意瞄了一眼，卻注意到其中有個被揉成一團的包裝袋。\n攤開一看，是瀉藥的包裝。\n上面寫著泡在熱水中會溶於水，冷卻後白色粉末會沉澱於底部。\n這瀉藥已經被使用過了，是誰被下藥了？\n（請回到LINE輸入「 ☐☐☐被下藥了」）",
+                "圖片": ""
+            },
+            {
+                "關鍵字": "賣場休息室垃圾桶",
+                "線索": "我蹲下來檢查，發現有一個半滿的垃圾桶，原本只是隨意瞄了一眼，卻注意到其中有個被揉成一團的包裝袋。\n攤開一看，是瀉藥的包裝。\n上面寫著泡在熱水中會溶於水，冷卻後白色粉末會沉澱於底部。\n這瀉藥已經被使用過了，是誰被下藥了？\n（請回到LINE輸入「 ☐☐☐被下藥了」）",
+                "圖片": ""
+            },
+            {
+                "關鍵字": "員工餐廳白板",
+                "線索": "白板上畫著一個大表格，看起來像是班表，而旁邊用磁鐵吸著一張紙，上面寫著「臨時卡登記表」。\n（請回到LINE輸入「臨時卡登記表」）\n\n班表的部分有些地方好像被擦掉了，先研究看看這些規則看能不能把空格補上。\n（請回到LINE由左到右順序輸入「☐☐☐☐☐☐☐☐☐☐」）",
+                "圖片": "https://i.postimg.cc/rm6Xr74v/IMG-1457.jpg"
+            },
+            {
+                "關鍵字": "員工餐廳盆栽",
+                "線索": "座位旁有個盆栽，我使用能力感應看看，聽到了一段很小聲的對話。\n\n女：第一批竟然⋯⋯，之後⋯⋯就沒辦法了\n男：你先想到的竟然是⋯⋯？為了⋯⋯離婚，到現在都沒辦法⋯⋯\n女：對不起啦～我只是想⋯⋯，⋯⋯不會反對吧？\n女：要不是⋯⋯，誰想跟他在一起。\n男：所以你跟我⋯⋯為了升職跟業績嗎？\n\n這兩個人的關係肯定不一般，女生似乎為了業績打點關係，很有可能是會為了業績不擇手段的員工。",
+                "圖片": ""
+            },
+            {
+                "關鍵字": "員工餐廳信箱",
+                "線索": "信箱上有一張公告寫著：\n「如果有想跟公司高層說的話，例如對部門制度的建議、或遇到難以處理的人際問題，歡迎匿名投入本信箱，公司將定期檢視並保密處理。」\n\n這裡面肯定有很多秘密，不過這個信箱已經空了，看來只能感應看看能不能得到什麼訊息。\n \n我的手觸摸信箱，感應到一個模糊的畫面：\n一個模糊的人影將信件取出看了一眼，好像還播了一通電話，聽起來像是委婉的勸告對方把信拿回去⋯\n看來這個信件的內容主管不喜歡。",
+                "圖片": ""
+            },
+            {
+                "關鍵字": "倉庫電腦",
+                "線索": "電腦旁放了一本文件夾還有一些散開的紙張。\n（請至蒐證系統搜尋「紙本盤點表」或「鑰匙登記表」）",
+                "圖片": ""
+            },
+            {
+                "關鍵字": "紙本盤點表",
+                "線索": "紙本的盤點表有多處用紅筆圈起來的紀錄，應該是負責倉庫盤點的同仁作的記號吧！\n不知道電腦裡有沒有相關的檔案？\n不過這台電腦被鎖住了，密碼提示寫著「某主管的聯絡方式」。\n剛剛好像在哪裡有看到⋯\n（請回到LINE輸入８位數字密碼「☐☐☐☐☐☐☐☐」）",
+                "圖片": "https://i.postimg.cc/DZCP5jQw/1001213.jpg"
+            },
+            {
+                "關鍵字": "鑰匙登記表",
+                "線索": "我看了一下表格，白櫃姐借鑰匙的次數比黃銷售還多很多耶！\n不知道她為什麼這麼常進去贈品倉？等等去贈品倉調查看看。\n \n這時我注意到桌子還有一個抽屜，打開後發現有一大串鑰匙跟一張便條紙，不知道哪個鑰匙才是我需要的。\n（請至蒐證系統搜尋「抽屜鑰匙串」）",
+                "圖片": "https://i.postimg.cc/rwmcPKLy/image.jpg"
+            },
+            {
+                "關鍵字": "抽屜鑰匙串",
+                "線索": "抽屜裡有四把鑰匙，正反兩面都有標籤貼，不過有些已經脫落了⋯\n便條紙上有寫著四把鑰匙的編號，但有點糊掉了⋯\n我需要的鑰匙會是哪一把呢？\n（請回到LINE輸入贈品倉的鑰匙編號「贈品倉☐☐☐☐」）",
+                "圖片": "https://i.postimg.cc/PJqpbK6L/33.jpg"
+            },
+            {
+                "關鍵字": "倉庫籠車",
+                "線索": "倉庫好多進貨的籠車，這個輪子看起來有特別加寬，輪面壓著紋路，看來是為了防止載太多貨造成打滑。\n\n倉庫裡的香水包裝大多是兩個品項黏合在一起的，應該就是會議上提到的綑綁銷售吧？",
+                "圖片": "https://i.postimg.cc/q7TFkWtM/34.jpg"
+            },
+            {
+                "關鍵字": "倉庫置物櫃",
+                "線索": "這個置物櫃，只有倉庫的員工可以使用，置物櫃的密碼會是什麼呢？\n（請回到LINE輸入「程實習☐☐☐☐」或「藍物流☐☐☐☐」）",
+                "圖片": ""
+            },
+            {
+                "關鍵字": "贈品倉地板",
+                "線索": "地上有兩種推車進來的痕跡，一個較粗一個較細，這寬的輪痕應該是倉庫裡的籠車吧！\n但這細的輪痕好像在哪裡有看過？\n（請回到LINE輸入「這是☐☐☐☐的輪子」）",
+                "圖片": "https://i.postimg.cc/VvZP6SYt/20140e8e823cef77f0f54d8bafad5fd9.jpg"
+            },
+            {
+                "關鍵字": "贈品倉味道",
+                "線索": "空氣中有著淡淡的漂白水味跟一絲杏桃跟蜂蜜的香味，剛剛好像在哪裡聞到過?\n（請回到LINE輸入「☐☐有一樣的味道」）",
+                "圖片": ""
+            },
+            {
+                "關鍵字": "贈品倉紙箱",
+                "線索": "貨架底下有許多紙箱，大部分箱子上都貼著贈品的標示，但有幾個外箱特別奇怪，上面標示著一串編號，這些東西是什麼？\n（請至蒐證系統搜尋「贈品倉的☐☐）",
+                "圖片": "https://i.postimg.cc/0Q1t1zCg/44.jpg"
+            },
+            {
+                "關鍵字": "贈品倉的新品",
+                "線索": "這裡好多單獨包裝的新品！\n開會時主管明明說要優先推套組，原來有人把一部分藏在這邊，看來是白櫃姐為了業績想多賣一點⋯\n難怪會有人對此不滿。\n \n⭐️ 完成調查了嗎？請回到LINE輸入「回報百貨疑雲」",
+                "圖片": ""
+            }
+        ];
+
+        let searchHistory = [];
+
+        function searchClue(keywordFromHistory = null) {
+            const searchInput = document.getElementById('searchInput');
+            const input = keywordFromHistory || searchInput.value.trim();
+            
+            if (keywordFromHistory) {
+                searchInput.value = keywordFromHistory;
+            }
+
+            const resultArea = document.getElementById('resultArea');
+            const errorMessage = document.getElementById('errorMessage');
+            const resultContent = document.getElementById('resultContent');
+            const resultImageContainer = document.getElementById('resultImageContainer');
+            const resultImage = document.getElementById('resultImage');
+
+            if (!input) return;
+
+            const item = evidenceData.find(d => input.includes(d.關鍵字) || d.關鍵字 === input);
+
+            if (item) {
+                errorMessage.classList.add('hidden');
+                resultArea.classList.remove('hidden');
+                resultContent.innerText = item.線索;
+
+                if (item.圖片 && item.圖片.trim() !== "") {
+                    resultImage.src = item.圖片;
+                    resultImageContainer.classList.remove('hidden');
+                } else {
+                    resultImageContainer.classList.add('hidden');
+                }
+
+                updateHistory(item.關鍵字);
+                
+                setTimeout(() => {
+                    resultArea.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                }, 100);
+            } else {
+                resultArea.classList.add('hidden');
+                errorMessage.classList.remove('hidden');
+            }
+        }
+
+        function updateHistory(keyword) {
+            searchHistory = searchHistory.filter(item => item !== keyword);
+            searchHistory.unshift(keyword);
+            if (searchHistory.length > 10) {
+                searchHistory.pop();
+            }
+            renderHistory();
+        }
+
+        function renderHistory() {
+            const historySection = document.getElementById('historySection');
+            const historyList = document.getElementById('historyList');
+            
+            if (searchHistory.length === 0) {
+                historySection.classList.add('hidden');
+                return;
+            }
+
+            historySection.classList.remove('hidden');
+            historyList.innerHTML = '';
+
+            searchHistory.forEach(keyword => {
+                const tag = document.createElement('span');
+                tag.className = 'history-tag text-xs px-4 py-2 font-bold';
+                tag.innerText = keyword;
+                tag.onclick = () => searchClue(keyword);
+                historyList.appendChild(tag);
+            });
+        }
+    </script>
+</body>
+</html>
